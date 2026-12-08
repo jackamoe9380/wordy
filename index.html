@@ -277,11 +277,13 @@ async function submitGuess() {
   setTimeout(() => {
     if (won) {
       finished = true;
+      recordGame(true, completedRow + 1);
       showMessage("Brilliant!");
       celebrate();
       setTimeout(() => showEnd(true, completedRow + 1), 550);
     } else if (row === ROWS - 1) {
       finished = true;
+      recordGame(false, ROWS);
       showMessage(answer.toUpperCase());
       setTimeout(() => showEnd(false, ROWS), 550);
     } else {
@@ -328,6 +330,114 @@ async function submitGuess() {
     modalContent.innerHTML = content;
     modal.classList.add("open");
   }
+  function getStats() {
+  const saved = localStorage.getItem("wordyStats");
+
+  if (saved) {
+    try {
+      return JSON.parse(saved);
+    } catch (error) {}
+  }
+
+  return {
+    played: 0,
+    wins: 0,
+    currentStreak: 0,
+    maxStreak: 0,
+    distribution: [0, 0, 0, 0, 0]
+  };
+}
+
+function recordGame(won, guesses) {
+  const stats = getStats();
+
+  stats.played++;
+
+  if (won) {
+    stats.wins++;
+    stats.currentStreak++;
+    stats.maxStreak = Math.max(
+      stats.maxStreak,
+      stats.currentStreak
+    );
+    stats.distribution[guesses - 1]++;
+  } else {
+    stats.currentStreak = 0;
+  }
+
+  localStorage.setItem("wordyStats", JSON.stringify(stats));
+}
+
+function showStats() {
+  const stats = getStats();
+  const winRate = stats.played
+    ? Math.round((stats.wins / stats.played) * 100)
+    : 0;
+
+  const maxBar = Math.max(...stats.distribution, 1);
+
+  const bars = stats.distribution.map((count, i) => `
+    <div style="display:flex; align-items:center; gap:9px; margin:7px 0;">
+      <strong style="width:12px;">${i + 1}</strong>
+      <div style="
+        background:#d3d6da;
+        flex:1;
+        height:23px;
+        border-radius:3px;
+        overflow:hidden;
+      ">
+        <div style="
+          background:#538d4e;
+          color:white;
+          height:100%;
+          width:${Math.max(count / maxBar * 100, count ? 8 : 0)}%;
+          text-align:right;
+          padding-right:7px;
+          font: bold 13px Arial;
+          line-height:23px;
+          min-width:${count ? "25px" : "0"};
+        ">${count || ""}</div>
+      </div>
+    </div>
+  `).join("");
+
+  openModal(`
+    <h2>Statistics</h2>
+
+    <div style="
+      display:grid;
+      grid-template-columns:repeat(4, 1fr);
+      gap:8px;
+      margin:20px 0;
+      font-family:Arial,sans-serif;
+    ">
+      <div>
+        <div style="font-size:25px;">${stats.played}</div>
+        <small>Played</small>
+      </div>
+      <div>
+        <div style="font-size:25px;">${winRate}</div>
+        <small>Win %</small>
+      </div>
+      <div>
+        <div style="font-size:25px;">${stats.currentStreak}</div>
+        <small>Current streak</small>
+      </div>
+      <div>
+        <div style="font-size:25px;">${stats.maxStreak}</div>
+        <small>Max streak</small>
+      </div>
+    </div>
+
+    <h3 style="font: bold 16px Arial; margin-top:25px;">
+      Guess distribution
+    </h3>
+
+    <div style="font-family:Arial,sans-serif; text-align:left;">
+      ${bars}
+    </div>
+  `);
+}
   function showEnd(won, guesses) {
     const title = won ? '<h2 class="win-title">You got it!</h2>' : '<h2>Nice try!</h2>';
     openModal(`${title}<p>${won ? `Solved in ${guesses} ${guesses === 1 ? "guess" : "guesses"}.` : "The word was:"}</p>
@@ -346,8 +456,7 @@ async function submitGuess() {
     <p><strong style="color:#538d4e">Green</strong> means the letter is in the correct spot.</p>
     <p><strong style="color:#b59f3b">Yellow</strong> means the letter is in the word, but in a different spot.</p>
     <p><strong>Gray</strong> means the letter isn't in the word.</p><p>Type with your keyboard or tap the letters. Press ENTER to submit.</p>`));
-  document.getElementById("statsBtn").addEventListener("click", () => openModal(
-    `<h2>WORDY</h2><p>A fresh word every time you start a new game.</p><p>Can you solve it in six guesses?</p>`));
+  document.getElementById("statsBtn").addEventListener("click", showStats);
   document.getElementById("newGameBtn").addEventListener("click", startGame);
   document.getElementById("closeModal").addEventListener("click", closeModal);
   modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
