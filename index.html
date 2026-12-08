@@ -82,7 +82,6 @@
     <div class="brand">WORDY</div>
     <div class="header-actions">
       <button class="icon-btn" id="statsBtn" aria-label="Statistics">▥</button>
-      <button class="icon-btn" id="restartBtn" aria-label="New game">↻</button>
     </div>
   </header>
   <main>
@@ -308,7 +307,6 @@
     <p><strong>Gray</strong> means the letter isn't in the word.</p><p>Type with your keyboard or tap the letters. Press ENTER to submit.</p>`));
   document.getElementById("statsBtn").addEventListener("click", () => openModal(
     `<h2>WORDY</h2><p>A fresh word every time you start a new game.</p><p>Can you solve it in six guesses?</p>`));
-  document.getElementById("restartBtn").addEventListener("click", startGame);
   document.getElementById("newGameBtn").addEventListener("click", startGame);
   document.getElementById("closeModal").addEventListener("click", closeModal);
   modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
