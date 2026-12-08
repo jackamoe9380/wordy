@@ -216,10 +216,34 @@
       return;
     }
     const guess = board[row].map(t => t.textContent.toLowerCase()).join("");
-    if (!WORDS.includes(guess)) {
-      showMessage("That word isn't in this game's word list");
-      board[row].forEach(t => t.classList.add("shake"));
-      setTimeout(() => board[row]?.forEach(t => t.classList.remove("shake")), 400);
+    async function isRealWord(word) {
+      try {
+        const response = await fetch(
+          `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`
+        );
+
+        return response.ok;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    const valid = await isRealWord(guess);
+
+    if (valid === false) {
+      showMessage("That's not a real word! Try again!");
+
+      board[row].forEach((tile, i) => {
+        tile.classList.remove("invalid-shake");
+        void tile.offsetWidth;
+        tile.classList.add("invalid-shake");
+      });
+
+      return;
+    }
+
+    if (valid === null) {
+      showMessage("Couldn't check the word. Check your connection!");
       return;
     }
     const result = scoreGuess(guess, answer);
