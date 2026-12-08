@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>WORDY — A Word Guessing Game</title>
+  <style>
+    :root {
+      --bg: #fff; --ink: #121213; --muted: #787c7e; --line: #d3d6da;
+      --tile: #fff; --empty-border: #d3d6da; --filled-border: #878a8c;
+      --correct: #538d4e; --present: #b59f3b; --absent: #3a3a3c;
+      --key: #d3d6da; --key-ink: #121213; --panel: #fff;
+      --shadow: 0 12px 35px rgba(0,0,0,.12);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif; display: flex; flex-direction: column; }
+    header { height: 58px; border-bottom: 1px solid var(--line); display: flex;
+      align-items: center; justify-content: center; position: relative; padding: 0 16px; }
+    .brand { font-family: Georgia, serif; font-size: 27px; font-weight: 700; letter-spacing: -.8px; }
+    .header-actions { position: absolute; right: max(14px, calc((100vw - 520px)/2)); display:flex; gap:8px; }
+    .icon-btn { border: 0; background: transparent; color: var(--ink); cursor: pointer;
+      width: 34px; height: 34px; border-radius: 50%; font: 700 18px Arial; }
+    .icon-btn:hover { background: #f0f0f0; }
+    main { width: min(100%, 500px); margin: 0 auto; padding: 14px 12px 22px;
+      display:flex; flex-direction:column; align-items:center; flex:1; }
+    .subtitle { font: 11px Arial, sans-serif; letter-spacing: 2px; color:var(--muted);
+      text-transform:uppercase; margin: 4px 0 13px; }
+    #board { display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; width:min( min(88vw, 330px), 100%); }
+    .tile { aspect-ratio:1; border:2px solid var(--empty-border); display:flex; align-items:center;
+      justify-content:center; font:700 clamp(25px, 7vw, 32px) Arial,sans-serif; text-transform:uppercase;
+      background:var(--tile); user-select:none; }
+    .tile.filled { border-color:var(--filled-border); animation: pop .10s ease-in-out; }
+    .tile.correct, .tile.present, .tile.absent { color:white; border-color:transparent; }
+    .tile.correct { background:var(--correct); } .tile.present { background:var(--present); }
+    .tile.absent { background:var(--absent); }
+    .tile.flip { animation: flip .52s ease forwards; }
+    .tile.bump { animation: pop .12s ease-in-out; }
+    @keyframes pop { 50% { transform:scale(1.09); } }
+    @keyframes flip { 0%{transform:rotateX(0)} 48%{transform:rotateX(90deg)} 52%{transform:rotateX(90deg)} 100%{transform:rotateX(0)} }
+    #message { min-height:32px; margin:12px 0 3px; font:600 14px Arial,sans-serif; text-align:center; }
+    #message.show { animation: fade .2s ease; }
+    @keyframes fade { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:none} }
+    #keyboard { width:min(100%, 470px); display:flex; flex-direction:column; gap:8px; margin-top:auto; padding-top:10px; }
+    .key-row { display:flex; justify-content:center; gap:5px; width:100%; }
+    .key { border:0; border-radius:4px; height:56px; flex:1; max-width:43px; background:var(--key);
+      color:var(--key-ink); cursor:pointer; font:700 13px Arial,sans-serif; text-transform:uppercase;
+      padding:0; transition:filter .12s, transform .12s; }
+    .key:active { transform:scale(.94); }
+    .key.wide { max-width:66px; font-size:11px; }
+    .key.correct { background:var(--correct); color:white; }
+    .key.present { background:var(--present); color:white; }
+    .key.absent { background:var(--absent); color:white; }
+    .bottom-actions { display:flex; gap:10px; justify-content:center; margin-top:15px; }
+    .action { background:white; border:1px solid var(--line); border-radius:20px; padding:8px 15px;
+      font:600 12px Arial,sans-serif; cursor:pointer; }
+    .action:hover { background:#f5f5f5; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none;
+      align-items:center; justify-content:center; padding:20px; z-index:5; }
+    .modal-backdrop.open { display:flex; }
+    .modal { width:min(100%, 360px); background:var(--panel); border-radius:10px; padding:25px;
+      box-shadow:var(--shadow); text-align:center; position:relative; }
+    .modal h2 { margin:0 0 10px; font-size:25px; }
+    .modal p { font:14px/1.55 Arial,sans-serif; color:#444; }
+    .modal .close { position:absolute; right:12px; top:10px; border:0; background:none; font-size:22px; cursor:pointer; }
+    .result-word { font:700 24px Arial,sans-serif; letter-spacing:4px; margin:15px 0; }
+    .win-title { color:var(--correct); }
+    .shake { animation:shake .35s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-5px)} 40%,80%{transform:translateX(5px)} }
+    .confetti { position:fixed; top:-12px; width:8px; height:13px; z-index:8; pointer-events:none;
+      animation: fall 1.8s linear forwards; }
+    @keyframes fall { to { transform:translateY(110vh) rotate(720deg); opacity:.8; } }
+    footer { text-align:center; color:#999; font:10px Arial,sans-serif; padding:8px 0 12px; }
+    @media (max-height:700px) { header{height:50px}.tile{font-size:26px} .key{height:46px} main{padding-top:8px} }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+  </style>
+</head>
+<body>
+  <header>
+    <button class="icon-btn" id="helpBtn" aria-label="How to play">?</button>
+    <div class="brand">WORDY</div>
+    <div class="header-actions">
+      <button class="icon-btn" id="statsBtn" aria-label="Statistics">▥</button>
+      <button class="icon-btn" id="restartBtn" aria-label="New game">↻</button>
+    </div>
+  </header>
+  <main>
+    <div class="subtitle">A five-letter word game</div>
+    <section id="board" aria-label="Guess board"></section>
+    <div id="message" role="status" aria-live="polite"></div>
+    <section id="keyboard" aria-label="On-screen keyboard"></section>
+    <div class="bottom-actions">
+      <button class="action" id="newGameBtn">New game</button>
+      <button class="action" id="shareBtn">Share result</button>
+    </div>
+  </main>
+  <footer>WORDY · A little word challenge</footer>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <button class="close" id="closeModal" aria-label="Close">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+  const WORDS = [
+    "dream","guard","flood","adult","sight","alarm","force","wound","brave","cable","panic","study","faith","equal","grade","award","bully","voice",
+    "title","cheer","pause","legal","plate","error","smash","trade","burst","flash","shame","float","sting","boost","alien","blend","party","store",
+    "shine","maths","match","moist","track","bread","pluck","brain","tower","route","crash","clown","shaky","vegan","power","trust","enjoy","adopt",
+    "shade","delay","twist","alert","choke","split","rhyme","muddy","plant","occur","faint","waste","empty","blame","creep","shift","abuse","harsh",
+    "quest","vocal","taunt","drool","carry","unite","final","worth","scene","proud","false","blind","sheet","crush","relax","drain","label","expel",
+    "thump","quake","agree","event","limit","argue","sharp","guide","march","image","worry","curse","grain","anvil","tippy","storm","lapis","death",
+    "moral","clamp","opens","piano","ghost","adieu","glass","stars","clock","broke","shelf","block","yucky","cloud","years","zappy","vague","annex",
+    "juice","films","short","cards","mouse","hairs","takes","lions","prime",
+    "apple","beach","begin","black","bloom","books","brick","bring","candy","chair","charm","chess","chief","child","clean","clear","click","coast",
+    "color","could","dance","daisy","doubt","eagle","early","earth","eight","every","extra","field","flame","fresh","front","fruit","giant","globe",
+    "grace","green","happy","heart","honey","house","human","ideal","ivory","jelly","joint","judge","known","laugh","learn","light","lucky","magic",
+    "maker","metal","money","month","music","never","night","noble","noise","north","ocean","offer","often","order","other","paint","paper","peace",
+    "place","plain","plane","plant","point","quiet","radio","raise","rapid","reach","ready","river","robot","rough","royal","scale","score","sense",
+    "serve","seven","skill","sleep","smile","sound","south","space","speak","speed","spice","spoon","staff","stage","stand","start","state","steam",
+    "stone","sweet","table","teach","their","there","these","thing","think","three","tiger","today","touch","train","under","until","usual","value",
+    "video","visit","watch","water","which","while","white","whole","woman","world","write","young"
+  ];
+  const ROWS = 5, COLS = 5;
+  const boardEl = document.getElementById("board");
+  const keyboardEl = document.getElementById("keyboard");
+  const messageEl = document.getElementById("message");
+  const modal = document.getElementById("modalBackdrop");
+  const modalContent = document.getElementById("modalContent");
+  const keyMap = new Map();
+  let answer = "", row = 0, col = 0, finished = false, board = [], keyStates = {};
+  let lastResult = "";
+
+  function chooseWord() { return WORDS[Math.floor(Math.random() * WORDS.length)]; }
+  function buildBoard() {
+    boardEl.innerHTML = "";
+    board = [];
+    for (let r=0; r<ROWS; r++) {
+      const cells = [];
+      for (let c=0; c<COLS; c++) {
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        tile.setAttribute("aria-label", `Row ${r+1}, letter ${c+1}`);
+        boardEl.appendChild(tile);
+        cells.push(tile);
+      }
+      board.push(cells);
+    }
+  }
+  function buildKeyboard() {
+    keyboardEl.innerHTML = "";
+    keyMap.clear();
+    const rows = ["qwertyuiop","asdfghjkl","zxcvbnm"];
+    rows.forEach((letters, i) => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "key-row";
+      if (i === 2) {
+        const enter = makeKey("Enter", "ENTER", true);
+        rowEl.appendChild(enter);
+      }
+      [...letters].forEach(ch => rowEl.appendChild(makeKey(ch, ch)));
+      if (i === 2) rowEl.appendChild(makeKey("Backspace", "⌫", true));
+      keyboardEl.appendChild(rowEl);
+    });
+  }
+  function makeKey(value, label, wide=false) {
+    const btn = document.createElement("button");
+    btn.className = "key" + (wide ? " wide" : "");
+    btn.textContent = label;
+    btn.type = "button";
+    btn.setAttribute("aria-label", value === "Backspace" ? "Backspace" : value);
+    btn.addEventListener("click", () => handleKey(value));
+    if (value.length === 1) keyMap.set(value, btn);
+    return btn;
+  }
+  function startGame() {
+    answer = chooseWord(); row = 0; col = 0; finished = false; keyStates = {}; lastResult = "";
+    messageEl.textContent = "";
+    buildBoard(); buildKeyboard();
+  }
+  function showMessage(text) {
+    messageEl.textContent = text;
+    messageEl.classList.remove("show");
+    void messageEl.offsetWidth;
+    messageEl.classList.add("show");
+  }
+  function handleKey(key) {
+    if (finished) return;
+    if (/^[a-z]$/i.test(key) && key.length === 1) {
+      if (col < COLS) {
+        const letter = key.toUpperCase();
+        board[row][col].textContent = letter;
+        board[row][col].classList.add("filled","bump");
+        col++;
+      }
+      return;
+    }
+    if (key === "Backspace" || key === "Delete") {
+      if (col > 0) {
+        col--;
+        board[row][col].textContent = "";
+        board[row][col].classList.remove("filled","bump");
+      }
+      return;
+    }
+    if (key === "Enter") submitGuess();
+  }
+  function submitGuess() {
+    if (col < COLS) {
+      showMessage("Not enough letters");
+      board[row].forEach(t => t.classList.add("shake"));
+      setTimeout(() => board[row]?.forEach(t => t.classList.remove("shake")), 400);
+      return;
+    }
+    const guess = board[row].map(t => t.textContent.toLowerCase()).join("");
+    if (!WORDS.includes(guess)) {
+      showMessage("That word isn't in this game's word list");
+      board[row].forEach(t => t.classList.add("shake"));
+      setTimeout(() => board[row]?.forEach(t => t.classList.remove("shake")), 400);
+      return;
+    }
+    const result = scoreGuess(guess, answer);
+    lastResult += result.map(s => s === "correct" ? "🟩" : s === "present" ? "🟨" : "⬛").join("") + "\n";
+    result.forEach((state, i) => {
+      const tile = board[row][i];
+      setTimeout(() => {
+        tile.classList.add("flip", state);
+        updateKey(guess[i], state);
+      }, i * 260);
+    });
+    const won = guess === answer;
+    const completedRow = row;
+    setTimeout(() => {
+      if (won) {
+        finished = true;
+        showMessage("Brilliant!");
+        celebrate();
+        setTimeout(() => showEnd(true, completedRow + 1), 550);
+      } else if (row === ROWS - 1) {
+        finished = true;
+        showMessage(answer.toUpperCase());
+        setTimeout(() => showEnd(false, ROWS), 550);
+      } else {
+        row++;
+        col = 0;
+        showMessage("");
+      }
+    }, COLS * 260 + 150);
+  }
+  function scoreGuess(guess, target) {
+    const result = Array(COLS).fill("absent");
+    const remaining = target.split("");
+    for (let i=0; i<COLS; i++) {
+      if (guess[i] === target[i]) { result[i] = "correct"; remaining[i] = null; }
+    }
+    for (let i=0; i<COLS; i++) {
+      if (result[i] !== "correct") {
+        const found = remaining.indexOf(guess[i]);
+        if (found !== -1) { result[i] = "present"; remaining[found] = null; }
+      }
+    }
+    return result;
+  }
+  const rank = { absent:1, present:2, correct:3 };
+  function updateKey(letter, state) {
+    if (!keyStates[letter] || rank[state] > rank[keyStates[letter]]) {
+      keyStates[letter] = state;
+      const btn = keyMap.get(letter);
+      if (btn) btn.className = "key " + state;
+    }
+  }
+  function celebrate() {
+    for (let i=0; i<34; i++) {
+      const piece = document.createElement("i");
+      piece.className = "confetti";
+      piece.style.left = Math.random()*100 + "vw";
+      piece.style.animationDelay = Math.random()*.7 + "s";
+      piece.style.background = ["#538d4e","#b59f3b","#6aaa64","#d7c56b","#8aa7d7"][i%5];
+      document.body.appendChild(piece);
+      setTimeout(() => piece.remove(), 2800);
+    }
+  }
+  function openModal(content) {
+    modalContent.innerHTML = content;
+    modal.classList.add("open");
+  }
+  function showEnd(won, guesses) {
+    const title = won ? '<h2 class="win-title">You got it!</h2>' : '<h2>Nice try!</h2>';
+    openModal(`${title}<p>${won ? `Solved in ${guesses} ${guesses === 1 ? "guess" : "guesses"}.` : "The word was:"}</p>
+      <div class="result-word">${answer.toUpperCase()}</div>
+      <button class="action" id="modalNewGame">Play again</button>`);
+    document.getElementById("modalNewGame").addEventListener("click", () => { closeModal(); startGame(); });
+  }
+  function closeModal() { modal.classList.remove("open"); }
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") closeModal();
+    else if (e.key === "Enter" || e.key === "Backspace" || /^[a-z]$/i.test(e.key)) handleKey(e.key);
+  });
+  document.getElementById("helpBtn").addEventListener("click", () => openModal(
+    `<h2>How to play</h2><p>Guess the hidden five-letter word in six tries.</p>
+    <p><strong style="color:#538d4e">Green</strong> means the letter is in the correct spot.</p>
+    <p><strong style="color:#b59f3b">Yellow</strong> means the letter is in the word, but in a different spot.</p>
+    <p><strong>Gray</strong> means the letter isn't in the word.</p><p>Type with your keyboard or tap the letters. Press ENTER to submit.</p>`));
+  document.getElementById("statsBtn").addEventListener("click", () => openModal(
+    `<h2>WORDY</h2><p>A fresh word every time you start a new game.</p><p>Can you solve it in six guesses?</p>`));
+  document.getElementById("restartBtn").addEventListener("click", startGame);
+  document.getElementById("newGameBtn").addEventListener("click", startGame);
+  document.getElementById("closeModal").addEventListener("click", closeModal);
+  modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+  document.getElementById("shareBtn").addEventListener("click", async () => {
+    if (!finished) { showMessage("Finish the puzzle before sharing"); return; }
+    const text = `WORDY\n${lastResult}`;
+    try {
+      if (navigator.share) await navigator.share({ title:"WORDY", text });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); showMessage("Result copied!"); }
+      else showMessage("Sharing isn't available in this browser");
+    } catch (_) {}
+  });
+  startGame();
+})();
+</script>
+</body>
+</html>
