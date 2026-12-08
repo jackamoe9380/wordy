@@ -78,10 +78,10 @@
 </head>
 <body>
   <header>
-    <button class="icon-btn" id="helpBtn" aria-label="How to play">?</button>
     <div class="brand">WORDY</div>
     <div class="header-actions">
-      <button class="icon-btn" id="statsBtn" aria-label="Statistics">▥</button>
+      <button class="icon-btn" id="statsBtn" aria-label="Statistics">📊</button>
+      <button class="icon-btn" id="helpBtn" aria-label="How to play">?</button>
     </div>
   </header>
   <main>
@@ -342,7 +342,7 @@ async function submitGuess() {
     else if (e.key === "Enter" || e.key === "Backspace" || /^[a-z]$/i.test(e.key)) handleKey(e.key);
   });
   document.getElementById("helpBtn").addEventListener("click", () => openModal(
-    `<h2>How to play</h2><p>Guess the hidden five-letter word in six tries.</p>
+    `<h2>How to play</h2><p>Guess the hidden five-letter word in five tries.</p>
     <p><strong style="color:#538d4e">Green</strong> means the letter is in the correct spot.</p>
     <p><strong style="color:#b59f3b">Yellow</strong> means the letter is in the word, but in a different spot.</p>
     <p><strong>Gray</strong> means the letter isn't in the word.</p><p>Type with your keyboard or tap the letters. Press ENTER to submit.</p>`));
